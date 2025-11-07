@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Foto Weltkarte</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            background: #f5f5f5;
+        }
+
+        #header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+            position: relative;
+        }
+
+        #header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #walletBtn {
+            background: white;
+            color: #667eea;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        #walletBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        #walletBtn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        #map {
+            width: 100%;
+            height: calc(100vh - 60px);
+        }
+
+        .loading-message {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #667eea;
+            font-size: 18px;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #uploadPanel {
+            position: fixed;
+            top: 80px;
+            right: -400px;
+            width: 380px;
+            background: white;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.15);
+            padding: 30px;
+            height: calc(100vh - 80px);
+            overflow-y: auto;
+            transition: right 0.4s ease;
+            z-index: 999;
+            border-radius: 10px 0 0 10px;
+        }
+
+        #uploadPanel.active {
+            right: 0;
+        }
+
+        #uploadPanel h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 22px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+            font-family: inherit;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .coord-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .coord-group input {
+            flex: 1;
+        }
+
+        #imagePreview {
+            width: 100%;
+            max-height: 200px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-top: 10px;
+            display: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        #toggleUpload {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s;
+            z-index: 998;
+            display: none;
+        }
+
+        #toggleUpload:hover {
+            transform: scale(1.1) rotate(90deg);
+        }
+
+        #toggleUpload.active {
+            display: block;
+        }
+
+        .photo-popup {
+            text-align: center;
+            min-width: 250px;
+        }
+
+        .photo-popup img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .photo-popup h3 {
+            color: #667eea;
+            margin-bottom: 8px;
+            font-size: 18px;
+        }
+
+        .photo-popup p {
+            color: #666;
+            margin: 5px 0;
+            font-size: 14px;
+        }
+
+        .wallet-address {
+            font-size: 11px;
+            background: #f0f0f0;
+            padding: 8px;
+            border-radius: 5px;
+            word-break: break-all;
+            margin-top: 10px;
+            font-family: monospace;
+        }
+
+        .leaflet-popup-content {
+            margin: 15px;
+        }
+
+        .leaflet-control-layers {
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+        }
+
+        .leaflet-control-layers-toggle {
+            width: 44px;
+            height: 44px;
+            background-size: 24px 24px;
+        }
+
+        @media (max-width: 768px) {
+            #uploadPanel {
+                width: 100%;
+                right: -100%;
+                top: 60px;
+                height: calc(100vh - 60px);
+            }
+
+            #header h1 {
+                font-size: 18px;
+            }
+
+            #walletBtn {
+                padding: 10px 16px;
+                font-size: 12px;
+            }
+        }
+
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .success-message {
+            background: #efe;
+            color: #3c3;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="header">
+        <h1>🌍 Foto Weltkarte</h1>
+        <button id="walletBtn">Mit Wallet verbinden</button>
+    </div>
+
+    <div id="mobileHint" style="display: none; background: #fff3cd; color: #856404; padding: 12px 20px; text-align: center; font-size: 14px; border-bottom: 1px solid #ffeaa7;">
+        📱 <strong>Tipp:</strong> Für beste Erfahrung öffnen Sie diese Seite im MetaMask Browser
+    </div>
+
+    <div id="map">
+        <div class="loading-message">
+            <div class="spinner"></div>
+            <div>Karte wird geladen...</div>
+        </div>
+    </div>
+
+    <button id="toggleUpload">+</button>
+
+    <div id="uploadPanel">
+        <h2>📸 Foto hochladen</h2>
+        <form id="uploadForm">
+            <div class="form-group">
+                <label>Foto auswählen *</label>
+                <input type="file" id="photoInput" accept="image/*" required>
+                <img id="imagePreview" alt="Vorschau">
+            </div>
+
+            <div class="form-group">
+                <label>Koordinaten *</label>
+                <div class="coord-group">
+                    <input type="number" id="latitude" placeholder="Breitengrad" step="any" min="-90" max="90" required>
+                    <input type="number" id="longitude" placeholder="Längengrad" step="any" min="-180" max="180" required>
+                </div>
+                <small style="color: #999; font-size: 12px;">Beispiel: Berlin = 52.52, 13.405</small>
+            </div>
+
+            <div class="form-group">
+                <label>Straße</label>
+                <input type="text" id="street" placeholder="z.B. Hauptstraße 123">
+            </div>
+
+            <div class="form-group">
+                <label>Ort *</label>
+                <input type="text" id="city" placeholder="z.B. Berlin" required>
+            </div>
+
+            <div class="form-group">
+                <label>Beschreibung</label>
+                <textarea id="description" rows="3" placeholder="Optionale Beschreibung des Fotos"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="submitBtn">Foto hochladen</button>
+            <button type="button" class="btn btn-secondary" id="closePanel">Abbrechen</button>
+        </form>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script>
+        // Globale Variablen
+        let map;
+        let walletAddress = null;
+        let photos = [];
+
+        // Warte bis Leaflet geladen ist
+        function waitForLeaflet(callback, maxAttempts = 10) {
+            let attempts = 0;
+            const checkLeaflet = setInterval(() => {
+                attempts++;
+                if (typeof L !== 'undefined') {
+                    clearInterval(checkLeaflet);
+                    callback();
+                } else if (attempts >= maxAttempts) {
+                    clearInterval(checkLeaflet);
+                    document.getElementById('map').innerHTML = 
+                        '<div class="loading-message"><div style="color: #c33;">❌ Karte konnte nicht geladen werden.<br>Bitte überprüfen Sie Ihre Internetverbindung und laden Sie die Seite neu.</div></div>';
+                }
+            }, 200);
+        }
+
+        // Initialisierung der Karte
+        function initMap() {
+            try {
+                map = L.map('map').setView([20, 0], 2);
+                
+                // Standard OpenStreetMap Layer
+                const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap',
+                    maxZoom: 19
+                });
+
+                // Satellitenansicht Layer
+                const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: '© Esri, Earthstar Geographics',
+                    maxZoom: 19
+                });
+
+                // Hybrid Layer (Satellite + Beschriftungen)
+                const hybridLayer = L.layerGroup([
+                    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                        maxZoom: 19
+                    }),
+                    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                        attribution: '© OpenStreetMap, © CARTO'
+                    })
+                ]);
+
+                // Standard-Layer hinzufügen
+                osmLayer.addTo(map);
+
+                // Layer Control hinzufügen
+                const baseMaps = {
+                    "🗺️ Straßenkarte": osmLayer,
+                    "🛰️ Satellit": satelliteLayer,
+                    "🌍 Hybrid": hybridLayer
+                };
+
+                L.control.layers(baseMaps, null, {
+                    position: 'topright'
+                }).addTo(map);
+
+                // Timeout für Karten-Laden
+                setTimeout(() => {
+                    map.invalidateSize();
+                }, 100);
+
+                loadPhotos();
+            } catch (error) {
+                console.error('Fehler beim Initialisieren der Karte:', error);
+                document.getElementById('map').innerHTML = 
+                    '<div class="loading-message"><div style="color: #c33;">Fehler beim Laden der Karte: ' + error.message + '</div></div>';
+            }
+        }
+
+        // Prüfe ob auf Mobile
+        function isMobile() {
+            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        }
+
+        // Wallet-Verbindung
+        document.getElementById('walletBtn').addEventListener('click', async () => {
+            if (walletAddress) {
+                // Logout
+                walletAddress = null;
+                document.getElementById('walletBtn').textContent = 'Mit Wallet verbinden';
+                document.getElementById('toggleUpload').classList.remove('active');
+                document.getElementById('uploadPanel').classList.remove('active');
+                showMessage('Wallet getrennt', 'info');
+            } else {
+                // Login
+                try {
+                    // Mobile: MetaMask Deep Link
+                    if (isMobile() && typeof window.ethereum === 'undefined') {
+                        const currentUrl = window.location.href;
+                        const metamaskAppDeepLink = 'https://metamask.app.link/dapp/' + currentUrl.replace(/^https?:\/\//, '');
+                        showMessage('Sie werden zu MetaMask weitergeleitet...', 'info');
+                        window.location.href = metamaskAppDeepLink;
+                        return;
+                    }
+
+                    // Desktop oder MetaMask bereits verfügbar
+                    if (typeof window.ethereum === 'undefined') {
+                        showMessage('Bitte öffnen Sie diese Seite im MetaMask Browser oder installieren Sie die MetaMask Extension!', 'error');
+                        // Link zur Installation anbieten
+                        if (confirm('MetaMask öffnen oder installieren?')) {
+                            window.open('https://metamask.io/download/', '_blank');
+                        }
+                        return;
+                    }
+
+                    const accounts = await window.ethereum.request({ 
+                        method: 'eth_requestAccounts' 
+                    });
+                    
+                    walletAddress = accounts[0];
+                    const shortAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
+                    document.getElementById('walletBtn').textContent = shortAddress;
+                    document.getElementById('toggleUpload').classList.add('active');
+                    
+                    showMessage('Wallet erfolgreich verbunden!', 'success');
+                } catch (error) {
+                    console.error('Fehler bei Wallet-Verbindung:', error);
+                    showMessage('Verbindung fehlgeschlagen: ' + error.message, 'error');
+                }
+            }
+        });
+
+        // Upload-Panel Toggle
+        document.getElementById('toggleUpload').addEventListener('click', () => {
+            document.getElementById('uploadPanel').classList.toggle('active');
+        });
+
+        document.getElementById('closePanel').addEventListener('click', () => {
+            document.getElementById('uploadPanel').classList.remove('active');
+        });
+
+        // Bild-Vorschau
+        document.getElementById('photoInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                if (file.size > 5000000) { // 5MB limit
+                    showMessage('Datei ist zu groß! Maximum: 5MB', 'error');
+                    e.target.value = '';
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const preview = document.getElementById('imagePreview');
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Formular-Submit
+        document.getElementById('uploadForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            if (!walletAddress) {
+                showMessage('Bitte verbinden Sie zuerst Ihr Wallet!', 'error');
+                return;
+            }
+
+            const fileInput = document.getElementById('photoInput');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                showMessage('Bitte wählen Sie ein Foto aus!', 'error');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Wird hochgeladen...';
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const photo = {
+                        id: Date.now(),
+                        image: e.target.result,
+                        latitude: parseFloat(document.getElementById('latitude').value),
+                        longitude: parseFloat(document.getElementById('longitude').value),
+                        street: document.getElementById('street').value,
+                        city: document.getElementById('city').value,
+                        description: document.getElementById('description').value,
+                        wallet: walletAddress,
+                        timestamp: new Date().toISOString()
+                    };
+
+                    // Validierung
+                    if (isNaN(photo.latitude) || isNaN(photo.longitude)) {
+                        showMessage('Ungültige Koordinaten!', 'error');
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'Foto hochladen';
+                        return;
+                    }
+
+                    if (photo.latitude < -90 || photo.latitude > 90) {
+                        showMessage('Breitengrad muss zwischen -90 und 90 liegen!', 'error');
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'Foto hochladen';
+                        return;
+                    }
+
+                    if (photo.longitude < -180 || photo.longitude > 180) {
+                        showMessage('Längengrad muss zwischen -180 und 180 liegen!', 'error');
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'Foto hochladen';
+                        return;
+                    }
+
+                    photos.push(photo);
+                    savePhotos();
+                    addMarker(photo);
+
+                    // Formular zurücksetzen
+                    document.getElementById('uploadForm').reset();
+                    document.getElementById('imagePreview').style.display = 'none';
+                    document.getElementById('uploadPanel').classList.remove('active');
+
+                    // Zur neuen Markierung zoomen
+                    map.setView([photo.latitude, photo.longitude], 10);
+
+                    showMessage('Foto erfolgreich hochgeladen!', 'success');
+                    
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Foto hochladen';
+                } catch (error) {
+                    console.error('Upload-Fehler:', error);
+                    showMessage('Fehler beim Hochladen: ' + error.message, 'error');
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Foto hochladen';
+                }
+            };
+
+            reader.onerror = () => {
+                showMessage('Fehler beim Lesen der Datei!', 'error');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Foto hochladen';
+            };
+
+            reader.readAsDataURL(file);
+        });
+
+        // Markierung zur Karte hinzufügen
+        function addMarker(photo) {
+            const marker = L.marker([photo.latitude, photo.longitude]).addTo(map);
+
+            const popupContent = `
+                <div class="photo-popup">
+                    <img src="${photo.image}" alt="Foto" loading="lazy">
+                    <h3>${escapeHtml(photo.city)}</h3>
+                    ${photo.street ? `<p>📍 ${escapeHtml(photo.street)}</p>` : ''}
+                    <p>🌐 ${photo.latitude.toFixed(4)}, ${photo.longitude.toFixed(4)}</p>
+                    ${photo.description ? `<p style="font-style: italic;">${escapeHtml(photo.description)}</p>` : ''}
+                    <div class="wallet-address">
+                        <strong>Hochgeladen von:</strong><br>
+                        ${photo.wallet}
+                    </div>
+                    <p style="font-size: 11px; color: #999; margin-top: 8px;">
+                        ${new Date(photo.timestamp).toLocaleString('de-DE')}
+                    </p>
+                </div>
+            `;
+
+            marker.bindPopup(popupContent, {
+                maxWidth: 300,
+                className: 'custom-popup'
+            });
+        }
+
+        // HTML escapen für Sicherheit
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Fotos speichern (LocalStorage)
+        function savePhotos() {
+            try {
+                localStorage.setItem('worldMapPhotos', JSON.stringify(photos));
+            } catch (e) {
+                console.error('Fehler beim Speichern:', e);
+                showMessage('Speicher ist voll! Bitte löschen Sie alte Fotos.', 'error');
+            }
+        }
+
+        // Fotos laden
+        function loadPhotos() {
+            try {
+                const saved = localStorage.getItem('worldMapPhotos');
+                if (saved) {
+                    photos = JSON.parse(saved);
+                    photos.forEach(photo => addMarker(photo));
+                }
+            } catch (e) {
+                console.error('Fehler beim Laden:', e);
+            }
+        }
+
+        // Nachrichten anzeigen
+        function showMessage(message, type) {
+            // Einfache Alert-Alternative
+            const alertClass = type === 'error' ? '❌' : type === 'success' ? '✅' : 'ℹ️';
+            alert(alertClass + ' ' + message);
+        }
+
+        // Initialisierung
+        waitForLeaflet(() => {
+            initMap();
+            
+            // Zeige Hinweis für mobile Nutzer ohne MetaMask
+            if (isMobile() && typeof window.ethereum === 'undefined') {
+                document.getElementById('mobileHint').style.display = 'block';
+            }
+        });
+
+        // Karten-Größe bei Fenster-Resize anpassen
+        window.addEventListener('resize', () => {
+            if (map) {
+                setTimeout(() => map.invalidateSize(), 100);
+            }
+        });
+    </script>
+</body>
+</html>
